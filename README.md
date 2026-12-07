@@ -27,24 +27,27 @@ hackios/
 │   ├── README.md         # 适配记录与专题索引、按日进度记录
 │   └── web/              # 静态进度展示页
 ├── scripts/              # 可复用的维护、无损更新、备份与精简脚本及单测
-├── hakios-xnu-kernel/    # [独立 Git 仓库，已 gitignore] HakiOS 主内核与用户态源码
-│   └── devices/fajita/   # [独立 Git 仓库] OnePlus 6T 设备专属配置与驱动
+├── hakios-xnu-kernel/    # [Git Submodule -> mickcui/hakios-xnu-kernel@fajita] HakiOS 主内核与用户态源码
+│   └── devices/fajita/   # [Git Submodule -> mickcui/hakios-device-fajita@main] OnePlus 6T 设备专属配置与驱动
 ├── local/                # [已 gitignore] 本机私有配置（如 wifi-mac）
 └── work/                 # [已 gitignore] 本地构建产物、实测证据、DTB 与磁盘镜像
 ```
 
 ## 快速开始
 
-### 1. 准备独立代码仓
+### 1. 准备完整源码（含子模块）
 
-本工作区遵循 HakiOS 上游的三仓分离架构（文档与脚本工作区 + 内核 Fork 仓 + 独立设备仓），不嵌套提交以保持上游 Git 历史与双协议边界清晰：
+本工作区遵循 HakiOS 上游的三仓分离架构，并通过 Git Submodule 关联主内核 Fork 仓与独立设备仓，可一键递归拉取全部源码并保持双协议边界清晰：
 
 ```bash
-# 1. 克隆包含 fajita 适配改动的主内核 Fork 仓（fajita 分支）
-git clone -b fajita https://github.com/mickcui/hakios-xnu-kernel.git hakios-xnu-kernel
+# 一次性克隆工作区、主内核 Fork（fajita 分支）与独立设备仓（devices/fajita）
+git clone --recurse-submodules https://github.com/mickcui/hakios-fajita-8-128.git
+```
 
-# 2. 克隆 OnePlus 6T (fajita) 独立设备仓到 devices/fajita/
-git clone https://github.com/mickcui/hakios-device-fajita.git hakios-xnu-kernel/devices/fajita
+如果此前已普通克隆过本仓库，可在仓库根目录执行：
+
+```bash
+git submodule update --init --recursive
 ```
 
 > 上游基线仓库为 [oosexgang/hakios-xnu-kernel](https://github.com/oosexgang/hakios-xnu-kernel)。设备仓中不包含预编译的 GPLv2 `u-boot.bin` 与设备树二进制，请按 `devices/fajita/README.md` 说明在本地从 U-Boot `v2026.07` + `u-boot/files/` 构建并从本机提取固件。

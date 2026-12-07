@@ -37,6 +37,8 @@
 
 ## 进度记录
 
+- 2026-12-08 · **配置递归 Git Submodule 并推送**：在 `hakios-xnu-kernel`（`fajita` 分支，`ff6cfab`）中将 `devices/fajita` 注册为指向 `mickcui/hakios-device-fajita@main` 的子模块；在顶层工作区仓中将 `hakios-xnu-kernel` 注册为指向 `mickcui/hakios-xnu-kernel@fajita` 的子模块，并更新 [README.md](../README.md) 支持 `git clone --recurse-submodules` 一键拉齐三仓。
+
 - 2026-12-08 · **完成内核仓与独立设备仓开源合规整改（三仓分离架构就绪）**：① 设备仓 `hakios-xnu-kernel/devices/fajita/` 补齐 `LICENSE`、`LICENSE.APSL`、`NOTICE`（含 `dipper-xnu` MIT/APSL、Linux `ath10k` ISC、AOSP Apache-2.0 与 U-Boot 构建说明）及 `.gitignore`，取消追踪预编译 `prebuilt/u-boot.bin` 与 `prebuilt/device-tree.dtb`（保留本地文件不破坏工作流）；② 主内核仓 `hakios-xnu-kernel/` 在 `NOTICE` / `THIRD_PARTY_LICENSES.md` 登记新增 `tools/linux-smmu-*.patch`（GPL-2.0），脱敏 `tools/smmu-nura-health.py`、`tools/fajita-smmu-ram-profile.py` 与 3 份文档中的私网 IP / 个人路径；③ 主仓 4 项标准检查（`drivers-check`、`hakios-device check fajita`、`boot-args --check`、`docs-gen --check`）与 `smmu-nura-health-test.py`（6/6）全部退出码 0；④ 同步更新顶层 [README.md](../README.md) 三仓克隆指引；三仓均已完成提交与推送（设备仓 `hakios-device-fajita` `main@21c653b`，内核 Fork 仓 `hakios-xnu-kernel` `fajita@9c09690`，顶层仓 `hakios-fajita-8-128` `main`）。
 
 - 2026-12-08 · **上传 GitHub 前开源协议与脱敏合规检查（仅发布顶层工作区仓）**：对照上游 `hakios-xnu-kernel` 的双协议规范（`LICENSE` / `COMPLIANCE.md` / `THIRD_PARTY_LICENSES.md` / `LEGAL.md`）完成顶层仓 18 个待提交文件的版权与隐私核查——确认无第三方代码侵权、无 Apple IPSW/闭源二进制、无厂商固件、无内核仓嵌套；已将 [FAJITA-PLAN.md](../FAJITA-PLAN.md) 中残留的本机个人目录路径、实际私网 IP 及测试 Wi-Fi SSID 全部替换为占位符并通过二次全量扫描（0 命中）。未执行 `git commit` / `git push`。

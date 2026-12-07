@@ -1,0 +1,4 @@
+[submodule "hakios-xnu-kernel"]
+	path = hakios-xnu-kernel
+	url = https://github.com/mickcui/hakios-xnu-kernel.git
+	branch = fajita

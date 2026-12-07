@@ -5,8 +5,7 @@ __pycache__/
 *.py[cod]
 *$py.class
 
-# Independent nested Git repositories (tracked separately; see README.md)
-hakios-xnu-kernel/
+# Submodule hakios-xnu-kernel/ is tracked via .gitmodules (see README.md)
 
 # Local private/sensitive configs (e.g. Wi-Fi MAC, local web overrides)
 local/

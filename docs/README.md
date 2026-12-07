@@ -1,6 +1,6 @@
 # OnePlus 6T（fajita）HakiOS 适配记录
 
-**截至 2026-12-08，OnePlus 6T（SDM845）已能从 `boot_a`（`r17j` 基线）+ `105 GiB` UFS `darwin`（`system-enriched-r17g.apfs` + `93 GiB` 持久化日志 HFSX `/private/var`）独立进入精简增强版 iOS 16.5 SpringBoard。** 已真机验收真实存储容量显示、「文件」App、移除 23 个 Apple App（含自动 LaunchServices 缓存刷新）、中文拼音词库（`LinguisticData`）、辅助功能、高清 Emoji、相册基础编辑及 N7/U1 无损系统更新；桌面壁纸显示与 Safari 长按 `SIGSEGV` 暂搁置留档。N4/N6/N7 均已完成。[r16 架构审计](../work/native-ufs/n0-audit/storage-architecture.md) · [N6 10 组结项报告](../work/native-ufs/n6-perf/report.md)
+**截至 2026-12-08，OnePlus 6T（SDM845）已能从 `boot_a`（`r17j` 基线）+ `105 GiB` UFS `darwin`（`system-enriched-r17g.apfs` + `93 GiB` 持久化日志 HFSX `/private/var`）独立进入精简增强版 iOS 16.5 SpringBoard。** 已真机验收真实存储容量显示、「文件」App、移除 23 个 Apple App（含自动 LaunchServices 缓存刷新）、中文拼音词库（`LinguisticData`）、辅助功能、高清 Emoji、相册基础编辑及 N7/U1 无损系统更新。桌面壁纸已生成原生分辨率候选，待真机验证。Safari 长按 `SIGSEGV` 仍留档。N4/N6/N7 均已完成。[墙纸专项](../hakios-xnu-kernel/docs/fajita-wallpaper-native.md) · [r16 架构审计](../work/native-ufs/n0-audit/storage-architecture.md) · [N6 10 组结项报告](../work/native-ufs/n6-perf/report.md)
 
 [打开网页版适配概览](web/index.html)（本地双击即可浏览，无需启动服务）。
 
@@ -36,6 +36,8 @@
 | 电池、温度与 UFS | N1 R2 真机通过 1 GiB 原生读取。N2 R2 验证只读 BSD 切片。N3 R1 通过原生 APFS 旁路挂载、文件读验、卸载与控制器交还。N4 R4 两组通过主屏、首个硬件翻页与 DPU／GPU 交还，原生组通过 UFS 交还。[N1 R2 真机](../work/native-ufs/n1-phone-20261206-r2/evidence.md) · [N2 R2 真机](../work/native-ufs/n2-phone-20261206-r2/evidence.md) · [N3 R1 真机](../work/native-ufs/n3-phone-20261206-r1/evidence.md) · [N4 R4 配对](../work/native-ufs/n4-phone-20261207-r4-control/evidence.md) | 持久化与原生写入待验收。R4 原生组最高 32.2 °C，对照组最高 36.1 °C，均无有效运行期 SOC 样本。 |
 
 ## 进度记录
+
+- 2026-12-08 · **原生墙纸候选离线通过，真机受阻**。确认 `r17j` 的内置 `fbscale=2` 和外部启动参数缺失 `wallpaper_freeze=1`。旧轮次的 `1×1` 申请发生于 `750×1624 @2x`，仍需定位上游配置。生成 `360×780 @3x` 三层资源，候选 APFS 复核原有 `67,104` 个条目并仅增加 `22` 项。原生启动候选只追加 `fbwidth=0 fbheight=0 fbscale=3`，U1 候选与原基线回退均通过干跑。手机只读识别为目标 fastboot，实机渲染、触控与重启持久化待验收。[原生墙纸专项](../hakios-xnu-kernel/docs/fajita-wallpaper-native.md) · [本轮状态与证据](../work/wallpaper-native-20261208/FINAL_STATUS.md)
 
 - 2026-12-08 · **配置递归 Git Submodule 并推送**：在 `hakios-xnu-kernel`（`fajita` 分支，`ff6cfab`）中将 `devices/fajita` 注册为指向 `mickcui/hakios-device-fajita@main` 的子模块；在顶层工作区仓中将 `hakios-xnu-kernel` 注册为指向 `mickcui/hakios-xnu-kernel@fajita` 的子模块，并更新 [README.md](../README.md) 支持 `git clone --recurse-submodules` 一键拉齐三仓。
 

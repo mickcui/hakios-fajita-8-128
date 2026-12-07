@@ -1,0 +1,43 @@
+# Local Python virtual environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Independent nested Git repositories (tracked separately; see README.md)
+hakios-xnu-kernel/
+
+# Local private/sensitive configs (e.g. Wi-Fi MAC, local web overrides)
+local/
+
+# Local build trees, test evidence, firmware, IPSW, and disk images
+work/
+
+# Large binaries, firmware, disk images, and raw logs
+*.img
+*.apfs
+*.hfs
+*.hfsx
+*.ipsw
+*.dmg
+*.dtb
+*.dtbo
+*.bin
+*.elf
+*.efi
+*.log
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*.swo
+.vscode/
+.idea/

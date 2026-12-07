@@ -37,14 +37,17 @@ hackios/
 
 ### 1. 准备独立代码仓
 
-本工作区根目录不嵌套提交内核仓与设备仓，以保持上游 Git 历史干净：
+本工作区遵循 HakiOS 上游的三仓分离架构（文档与脚本工作区 + 内核 Fork 仓 + 独立设备仓），不嵌套提交以保持上游 Git 历史与双协议边界清晰：
 
 ```bash
-# 克隆 HakiOS 主内核仓（如尚未存在于工作区）
-git clone https://github.com/oosexgang/hakios-xnu-kernel.git hakios-xnu-kernel
+# 1. 克隆包含 fajita 适配改动的主内核 Fork 仓（fajita 分支）
+git clone -b fajita https://github.com/mickcui/hakios-xnu-kernel.git hakios-xnu-kernel
 
-# 设备仓位于 hakios-xnu-kernel/devices/fajita/（独立 Git 仓库）
+# 2. 克隆 OnePlus 6T (fajita) 独立设备仓到 devices/fajita/
+git clone https://github.com/mickcui/hakios-device-fajita.git hakios-xnu-kernel/devices/fajita
 ```
+
+> 上游基线仓库为 [oosexgang/hakios-xnu-kernel](https://github.com/oosexgang/hakios-xnu-kernel)。设备仓中不包含预编译的 GPLv2 `u-boot.bin` 与设备树二进制，请按 `devices/fajita/README.md` 说明在本地从 U-Boot `v2026.07` + `u-boot/files/` 构建并从本机提取固件。
 
 ### 2. 运行主仓离线检查
 

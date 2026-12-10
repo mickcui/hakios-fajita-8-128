@@ -39,8 +39,8 @@
 
 ## 仓库与环境边界
 
-- 本目录 `hackios/` 是工作区，**不是 Git 仓库**；主仓在 [hakios-xnu-kernel/](hakios-xnu-kernel/)。
-- [hakios-xnu-kernel/devices/fajita/](hakios-xnu-kernel/devices/fajita/) 是独立设备仓，受主仓忽略规则影响。检查修改、提交范围和版本时分别检查两个仓库，不能把主仓“无变更”当作设备仓也无变更。
+- 顶层工作区、[内核仓](hakios-xnu-kernel/)和[设备仓](hakios-xnu-kernel/devices/fajita/)各自维护 Git 历史。顶层通过子模块指针固定内核提交，内核通过子模块指针固定设备提交。检查提交范围时逐仓核对当前分支、工作树状态和子模块指针。
+- **iOS 26 提交约定。** 涉及 iOS 26 的文档、内核、配置和验证记录提交到对应仓库的 `iOS26` 分支。涉及设备仓的改动同样使用设备仓的 `iOS26` 分支。提交前用 `git branch --show-current` 核对，先提交子仓改动，再由父仓更新子模块指针。[适配计划](FAJITA-PLAN.md#ios-26-分支适配计划)
 - Windows 工作树用于编辑和通过 Git Bash 驱动 USB；构建在 WSL 自己的文件系统 `~/hakios`。构建前同步所需输入并记录快照，构建后核对新产物及源码哈希，不能误用旧内核。
 - Python 使用已有环境：在主仓根目录，Windows 为 `../.venv/Scripts/python.exe`，WSL 为 `python3`。不要混用 PowerShell、Git Bash 和 WSL 的路径或语法；具体 PATH、工具包装器见计划的操作手册。
 - 设备运行 Nura，不是 Android；不要默认 adb 可用。IP、连接方式和运行状态使用前核实，不把历史地址当作永远有效。

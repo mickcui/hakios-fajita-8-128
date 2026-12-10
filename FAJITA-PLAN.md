@@ -72,6 +72,7 @@ XL_HOME=fastboot XL_CMDLINE="bootcpu=1" XL_FOLLOW=5 XL_RAMDISK=prebuilt/userland
 | 4 | 驱动逐个点亮 | 进行中 |
 | 5 | Metal（A630）| 进行中（2026-11-09：用户报告约60 FPS且壁纸正常，但快速横滑有黑横带与斜切；只读 PINGPONG / surface fence 诊断及RAM-only loader已构建；用户确认冷启动后已用fastboot boot进入禁写loader（ram-only=1），两轮RAM-only诊断均正常返回；第二轮logs/221106-run.log已核实CTL0→LM0→PP0→DSI0命令模式，PP0 external TE=0、tearcheck=0、autorefresh=0x80000001（10次一致）；复制前未完成fence样本首轮525/第二轮435次layer观测。TE配置核实完成；T01时间线已证实等待/复制写代际不一致，T03记录到CPU复制与DSI活动重叠，物理录像已收；Source Lease已实现并在两轮受测通过；用户报告主要症状消失、设置竖滚仍偶发小块撕裂；连续五分钟与性能/录像验收未完成。完整探针278/281；2026-12-02：GPU #1 退出 SMMU 恢复 PASS 与 GPU #2 `mi8_gpu_recover()` 硬件复位及复位后 SpringBoard 渲染均已真机验证通过）|
 | 6 | 安装到存储（双系统）| 待办（可选，RAM 稳定后才做） |
+| iOS 26 | 升级 XNU 并验证 23G90 用户态 | 进行中（`iOS26` 分支已建立，版本输入待冻结）。[分支适配计划](#ios-26-分支适配计划) |
 | 显示专项 | 原生墙纸分辨率与画布 | 进行中（2026-12-08）。R8/R10 探针证实 `fbwidth=0 fbheight=0 fbscale=3` 下 `WKLogicalScreenClassString()='375w-812h@3x~iphone'`，直接命中原盘 `system-enriched-r17g.apfs` 内置变体。75 秒持久化抓包定位旧 `MobileGestalt` `scale=2` 缓存与 `PosterBoard` 缺 `ca_metallib` 崩溃；刷入只改 `boot_a` 的 `r17m`（逐字节读回通过）后，用户真机验收确认**原生 `@3x` 比例正常、持久化锁屏与桌面壁纸均正常出图**；「设置 → 墙纸 → 添加新墙纸」仍为空白无法换图，重启保留与换图待后续排查。[专项](hakios-xnu-kernel/docs/fajita-wallpaper-native.md) · [r17m 结果](work/fajita-r17-package-20261207/flash-r17m/result.json) |
 
 ## 和 redwood 的差异（决定改动量）
@@ -803,6 +804,40 @@ Metal 只认 Adreno 642L（chip ID `0x06030500`），A630 会被拒绝并退回 
 
 N1 R1 在磁盘头解析处停止，安装归档重建的首块 FNV 与两路真机读取一致。R2 验证修正后的 `KHSYSIMG` 解析，经真实容量和 GPT 核对得到 `darwin` LBA 22,048,256–30,437,370。手机轮次按 RAM-first 逐次确认，初始结果值为 `idle`，并需通过 `ram-only=1`、`native-ufs-read-only-v1` 和 `ufs-session-used=0` 门控。[R1 真机](work/native-ufs/n1-phone-20261206-r1/evidence.md) · [R2 真机](work/native-ufs/n1-phone-20261206-r2/evidence.md) · [存储与恢复](hakios-xnu-kernel/docs/fajita-storage-native-ufs.md)
 
+## iOS 26 分支适配计划
+
+2026-12-10 · 进行中（分支已建立）。首个真机里程碑是用禁写 RAM 会话进入 iOS 26.6.2 的 SpringBoard，在实体屏上验证触控和打开「设置」，并完成受控退出与硬件交还。随后恢复 A630 硬件渲染并回归已验收功能。持久化单独验收。
+
+### 版本与分支
+
+- 首选 iOS **26.6.2（23G90，`iPhone18,3 / V57AP`）** 和 **`xnu-12377.121.6`**（Darwin 25.6.0）。锁定同一 BuildIdentity 的 SystemOS、OS/App Cryptex、dyld 共享缓存及其子缓存和启动服务资源。NX789J 的 `iPhone18,1 / V53AP` 用于比对。切换供体时重新做整套依赖回读和 ABI 核对。[K90 开发指南](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/development.md) · [NX789J XNU 基线](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/patches/xnu-12377/BASE.txt)
+- 顶层仓和内核仓各有 `iOS26` 分支，分别从 `main@8820127`、`fajita@ae2978b` 建立，设备子模块固定 `69b606c`。相关改动在各自仓库的 `iOS26` 分支提交。需要改动设备仓时开同名设备分支，再在内核和顶层逐级更新子模块指针。参考 K90 的 `xnu26/` 与 `xnu-deps/26/` 组织版本化源码与依赖，单独设置构建树、配置、loader、XNUP 和 APFS 产物路径。Windows 编辑，WSL 独立构建目录，arm64e 动态产物先用已验证的 Apple clang 工具链打样，再评估本地复现。[K90 26 线路线图](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/plan/2026-10-26-roadmap.md) · [arm64e 构建与产物检查](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-arm64e-userland-build-path.md)
+- iOS 16.5 回归基线以真机验收过的 `r17m` 为准。`r17n` 已逐字节读回并启动进系统，用户体验验收与在途源码的产物对应关系待核。实施前冻结有效 boot-args、内核/loader/镜像哈希、已通过的功能及具名证据，保留现有工作树中的在途改动。下列读回证据位于稳定工作区的 `work/` 归档。[r17m 读回](work/fajita-r17-package-20261207/flash-r17m/result.json) · [r17n 读回](work/fajita-r17-package-20261207/flash-r17n/result.json) · [适配记录](docs/README.md#进度记录)
+
+### 首批可行性检查
+
+1. **内核 ABI。** 当前版本为 `xnu-8796.121.2`。K90 对 `23G90 / iPhone18,3` 的静态对账发现旧版缺 7 项 BSD 调用、2 个 Mach trap、11 个 MIG 编号，约 5.04 GiB 的缓存映射也超出旧版 4 GiB 的共享区。分支从 12377 的 ABI 出发，用实际 donor 核对 syscall/MIG、`posix_spawn` 结构、16 KiB 用户页、slide info 和共享区。运行中核对接口语义与退出状态。[当前 XNU](hakios-xnu-kernel/xnu/README.md) · [K90 ABI 对账](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-26-ios26-27-kernel-abi.md)
+2. **SDM845 执行 arm64e【待核】。** 两台参考机均为 SM8750。先查 SDM845 核心能力资料和实际选用的 Mach-O 分片，检查 CPU subtype、LIB64、chained fixups 及实际执行路径中的 PAuth 指令。用 QEMU 做有无 PAuth 的最小动态程序对照。在获得单独授权的 fajita RAM 轮次核实 CPU 能力和异常 PC，再验最小 arm64e 进程确实经 23G90 dyld 装载并运行。若硬件指令不兼容且兼容路径未证实，把用户态阶段标记为受阻。[K90 arm64e 构建](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-arm64e-userland-build-path.md)
+3. **8 GiB RAM 预算【待核】。** NX789J 的近全量系统卷本身已达 7.720 GiB，走只读 UFS。fajita 先做最小诊断盘，实测 loader 可用连续内存、USB 装载、内核与两卷峰值驻留、到首屏剩余内存及 jetsam。若最小首屏系统仍超预算，将 26.5 的只读根验证提前，使用获准独立暂存的 26 系统卷和 RAM `/private/var`。现役 HFSX 用户卷保留给 iOS 16.5。[NX789J 系统卷](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/docs/system_full_t119.md) · [fajita N4 RAM/UFS 对照](hakios-xnu-kernel/docs/fajita-storage-native-ufs.md#n4-read-only-apfs-root-boot)
+
+### 实施顺序与验收
+
+| 阶段 | 工作内容 | 验收 |
+|---|---|---|
+| 26.0 · 固定版本（进行中） | 顶层和内核 `iOS26` 已建立。接下来锁定源码、补丁序列、工具链和 IPSW 输入，梳理 Common、SDM845、fajita 三层差异。 | 干净目录可重放补丁，关键产物的 Mach-O/ABI 与 SHA-256 可追溯。保留当前三仓基线和已验收功能清单。 |
+| 26.1 · 空内核与启动链（待办） | 在 12377 上移植必要的 boot-args、DT、内存图、GIC/虚拟计时器 INTID 19、PSCI/SMP 和 USB 日志。使用 fajita 的 U-Boot → 禁写 xnuloader → XNUP，验证新内核装载、参数合并和资源交还。 | 主机检查、目标链接、QEMU hello 按顺序通过，记录原始退出码、构建判定和链接产物。真机先单核 hello 再多核，采集 CPU 能力、心跳、panic/恢复结果和零写入证据。 |
+| 26.2 · 23G90 最小用户态（待办） | 用 APFS 只读系统和 RAM `/private/var` 打通 `stage0 → dyld → 原厂 launchd`。核对 Cryptex 挂载、`/System/Library/xpc/launchd.plist`、MachServices 注册、`containermanagerd` 与 `runningboardd` 等依赖，以及 iOS 26 版插件 ABI。 | QEMU 验证同一组镜像挂载和服务依赖。fajita 真机最小 arm64e 进程有可观测输出，PID 1 和所需 XPC 服务能在时限内稳定运行，全部目标链路异常已归因。 |
+| 26.3 · 可交互首屏（待办） | 先用软件合成定位 backboardd、SpringBoard、MiniIOMobileFramebuffer、IOSurface 和 IOHID 的接口。复用 fajita 的 DPU 和 Synaptics RMI4，校准 `1080×2340 @3x` 画布与触控坐标。K90 对账表明 23G90 的 CoreAnimation 已改走软件回退，GLES 加速路径需要重新评估。 | 真实面板显示锁屏和主屏，触控可解锁并打开「设置」，无目标链路崩溃循环、空画布或未解释的服务查找失败。到时返回且交还通过。 |
+| 26.4 · A630 与累积回归（待办） | 适配现有 HakiosMetal/Mesa freedreno A630 与 26 的 Metal、IOSurface 及着色器接口。逐一恢复 DPU 翻页、调光与休眠、壁纸/字体/文件、按键和已验收外设，跟踪当前 partial/missing 功能。 | 实体屏可用，记录翻页、帧时间、GPU/DPU/SMMU 交还和热稳态。逐项核对包内驱动、插件、服务、字体、App 与 boot-args，并以真机证据回填 26 的功能状态。 |
+| 26.5 · 原生只读系统与独立数据卷（待办） | 沿用 fajita N1–N4 顺序验证只读 UFS → BSD I/O → APFS 挂载 → 原生根。HFSX 与跨版本持久化放在独立候选卷验证，复用 U1/U2 的备份、回读和恢复流程。 | 对照 RAM 组，验证首屏、系统只读、保留区哈希、冷启重进和 UFS 交还。经单独确认后才进入可写数据卷验收，用测试数据验证冷启保留和回退。现役 `boot_a`、Nura 与 16.5 用户数据纳入保护清单。 |
+
+K90 优先用于核对 12377 补丁组织、23G90 的 ABI、启动服务和 IOMobileFramebuffer 契约。两份 K90 代码子模块在本地尚未初始化，具体代码复用点待按锁定提交复核。NX789J 用于对照 APFS/HFSX 分卷、主机回归和退出前收束。fajita 的寄存器、供电、触控、SMMU 和 UFS 边界按本机源证据确定。[K90 启动任务](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-ios26-icon-model-and-launchd-cache.md) · [K90 IOMFB 契约](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-iomfb-selector-names.md) · [NX789J HFSX 验证](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/docs/hfs_s2_t117.md)
+
+### 每轮门控
+
+- 改镜像、内核或配置前先归集同链路全部异常，逐层核对静态产物、启动挂载及 LaunchDaemons/XPC、权限与进程注入、`/private/var` 缓存、最终消费进程。图形链单独回读 `/etc/inject.conf`（< 511 B）和 `ca_metallib` 配套。用 `hakios.cache_migrate.h` 按影响范围处理可再生的 MobileGestalt、LaunchServices 和图形缓存。持久化独有异常先用候选数据卷的真实状态做短时零刷写抓包，再决定修复。[工作区约定](AGENTS.md) · [显示专项](hakios-xnu-kernel/docs/fajita-wallpaper-native.md)
+- 真机逐轮确认新物理冷启动，核验设备、哈希、合成参数、禁写 loader 的 `ram-only=1`、新会话和时限。每个会话只运行一次内核。记录电量与温度，未知读数标【待核】，电量低于 20% 或芯片温度超过 95 ℃ 时停止。每轮独立保存命令、主/live 日志、异常、截图、资源交还与前后完整性到 `work/ios26-<阶段>-<轮次>/`。先解决目标链路的全部异常并用证据归因其余报错，再申请持久化验收。[既有适配操作手册](#操作手册每次上机前看) · [原生存储与恢复](hakios-xnu-kernel/docs/fajita-storage-native-ufs.md)
+
 ## 参考：dipper-xnu（小米 8，SDM845）
 
 https://github.com/youzjuzi/dipper-xnu ，提交 `4e82c70`（2026-10-31），浅克隆在 `../ext/dipper-xnu`（项目目录外一层，只读，未运行其中任何脚本）。
@@ -868,6 +903,7 @@ https://github.com/youzjuzi/dipper-xnu ，提交 `4e82c70`（2026-10-31），浅
 
 | 日期 | 内容 | 结果 |
 |---|---|---|
+| 2026-12-10 | 建立 iOS26 分支与适配计划 | 顶层及内核仓已建立本地 `iOS26`，设备指针固定 `69b606c`。记录 23G90 / XNU 12377 候选基线和 26.0–26.5 验收顺序。版本输入待冻结，构建与上机待验证。[适配计划](#ios-26-分支适配计划) |
 | 2026-12-08 | **原生墙纸 RAM R6 两页锁屏出图** | 约第 89 秒 slot 0 与第 80 秒的暗帧逐字节相同，slot 1 已有彩色墙纸。约第 103 秒两页壁纸区 21,240 点逐点相同。再次确认 `360×780` 宿主与 `1080×2340` 快照。R5 的 7 条目标异常和两次 CoreTelephony 查找失败仍在。设备按时返回，交还通过，芯片最高 38.4 °C，零分区写入。[R6 证据](work/wallpaper-ram-native-20261208-r6/evidence.md) |
 | 2026-12-08 | **原生墙纸 RAM R6 双缓冲诊断包备妥** | R6 在禁写 loader 增加严格校验的第二页读取，沿用 R5 内核、载荷和原生参数。主机命令、两路截图、UEFI 链接及防写预检通过。待新物理冷启动做两页对照与终态核对。[R6 手册](work/wallpaper-ram-native-20261208-r6/runbook.md) |
 | 2026-12-08 | **原生墙纸 RAM R5 出现完整锁屏画面** | 三张截图显示默认锁屏壁纸，前景层遮住部分时钟。SpringBoard 的锁屏宿主图层为 `360×780`、不透明度 1，显示路径中快照为 `1080×2340`。R5 末次实际选槽为 1，原截图只读 0，R4 近黑原因仍待核。墙纸验收脚本仍受阻，R5 交还正常且零分区写入。[R5 证据](work/wallpaper-ram-native-20261208-r5/evidence.md) |

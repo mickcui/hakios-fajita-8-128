@@ -12,6 +12,7 @@
 | 哪些设备功能可用？依赖哪份配置？ | [设备状态清单](../hakios-xnu-kernel/devices/fajita/device.conf)（`works` / `partial` / `missing`）、[设备仓说明](../hakios-xnu-kernel/devices/fajita/README.md)及[诊断配置](../hakios-xnu-kernel/devices/fajita/configs/)。诊断配置通过不等于默认开启。 |
 | 怎样准备构建或真机测试？ | [工作区规则](../AGENTS.md)、[Windows / WSL 环境](../hakios-xnu-kernel/docs/windows.md)及适配计划的「操作手册」。Windows 工作树用于编辑，WSL 自己的文件系统用于构建。 |
 | 如何推进原生 UFS 和 APFS 根启动？ | [阶段与验收门槛](../FAJITA-PLAN.md#sdm845-native-ufs-storage--apfs-root-boot) · [存储驱动与恢复说明](../hakios-xnu-kernel/docs/fajita-storage-native-ufs.md) |
+| 怎样在 iOS 26 分支上开展适配？ | [iOS 26 分支适配计划](../FAJITA-PLAN.md#ios-26-分支适配计划) |
 
 ## 有证据的里程碑
 
@@ -36,6 +37,8 @@
 | 电池、温度与 UFS | N1 R2 真机通过 1 GiB 原生读取。N2 R2 验证只读 BSD 切片。N3 R1 通过原生 APFS 旁路挂载、文件读验、卸载与控制器交还。N4 R4 两组通过主屏、首个硬件翻页与 DPU／GPU 交还，原生组通过 UFS 交还。[N1 R2 真机](../work/native-ufs/n1-phone-20261206-r2/evidence.md) · [N2 R2 真机](../work/native-ufs/n2-phone-20261206-r2/evidence.md) · [N3 R1 真机](../work/native-ufs/n3-phone-20261206-r1/evidence.md) · [N4 R4 配对](../work/native-ufs/n4-phone-20261207-r4-control/evidence.md) | 持久化与原生写入待验收。R4 原生组最高 32.2 °C，对照组最高 36.1 °C，均无有效运行期 SOC 样本。 |
 
 ## 进度记录
+
+- 2026-12-10 · **建立 iOS26 分支与适配计划**。顶层仓和内核仓已建立 `iOS26`，设备子模块固定 `69b606c`。记录分支提交约定及 `23G90` / `xnu-12377.121.6` 候选基线。已核对三仓指针与文档差异，编译、上机与持久化待验证。[工作约定](../AGENTS.md#仓库与环境边界) · [适配计划](../FAJITA-PLAN.md#ios-26-分支适配计划)
 
 - 2026-12-08 · **95 秒 `duetexpertd` 零刷写测试完成，确认画廊换图受 `CALayerHost` 已知限制，不合入正式基线、以 `r17m` 收口**（`returned 1441823 0`，[final-log-duetexpertd.txt](../work/diag-duetexpertd-20261208/final-log-duetexpertd.txt)，零分区刷写）。按需启用 `com.apple.duetexpertd.plist` 后：`duetexpertd[104]` 全程零崩溃、`PosterBoard` 零崩溃，`FaceSuggestions` 查找失败与 Proactive 超时归零，`ATXFaceGalleryLayoutGenerator` 生成了画廊框架；但用户实测画廊卡片为黑框、点进编辑页全黑（命中 `inject_sb.c:918-930` 记录的 `PosterBoard` 跨进程 `CALayerHost` 场景渲染限制），且天文扩展 `AegirPoster` 因未开放 Metal 每 ~10 秒循环 `SIGABRT`。故不将 `duetexpertd` 合入正式 `boot_a`，保持 `r17m`（原生 `@3x` 比例正常 + 持久化锁屏/桌面彩色壁纸正常）作为当前稳定基线。
 

@@ -72,7 +72,7 @@ XL_HOME=fastboot XL_CMDLINE="bootcpu=1" XL_FOLLOW=5 XL_RAMDISK=prebuilt/userland
 | 4 | 驱动逐个点亮 | 进行中 |
 | 5 | Metal（A630）| 进行中（2026-11-09：用户报告约60 FPS且壁纸正常，但快速横滑有黑横带与斜切；只读 PINGPONG / surface fence 诊断及RAM-only loader已构建；用户确认冷启动后已用fastboot boot进入禁写loader（ram-only=1），两轮RAM-only诊断均正常返回；第二轮logs/221106-run.log已核实CTL0→LM0→PP0→DSI0命令模式，PP0 external TE=0、tearcheck=0、autorefresh=0x80000001（10次一致）；复制前未完成fence样本首轮525/第二轮435次layer观测。TE配置核实完成；T01时间线已证实等待/复制写代际不一致，T03记录到CPU复制与DSI活动重叠，物理录像已收；Source Lease已实现并在两轮受测通过；用户报告主要症状消失、设置竖滚仍偶发小块撕裂；连续五分钟与性能/录像验收未完成。完整探针278/281；2026-12-02：GPU #1 退出 SMMU 恢复 PASS 与 GPU #2 `mi8_gpu_recover()` 硬件复位及复位后 SpringBoard 渲染均已真机验证通过）|
 | 6 | 安装到存储（双系统）| 待办（可选，RAM 稳定后才做） |
-| iOS 26 | 升级 XNU 并验证 23G90 用户态 | 进行中（`iOS26` 分支已建立，版本输入待冻结）。[分支适配计划](#ios-26-分支适配计划) |
+| iOS 26 | 升级 XNU 并验证 23G90 用户态 | 进行中。[26.0 至 26.4 任务清单](#260-至-264-任务清单)已按证据勾选。26.2 受阻，QEMU 原厂 PID 1 可自行映射共享缓存，四核长测仍因找不到 AMFI 触发 panic。手机启动、XPC、首屏和 A630 实机执行待验。[分支适配计划](#ios-26-分支适配计划) |
 | 显示专项 | 原生墙纸分辨率与画布 | 进行中（2026-12-08）。R8/R10 探针证实 `fbwidth=0 fbheight=0 fbscale=3` 下 `WKLogicalScreenClassString()='375w-812h@3x~iphone'`，直接命中原盘 `system-enriched-r17g.apfs` 内置变体。75 秒持久化抓包定位旧 `MobileGestalt` `scale=2` 缓存与 `PosterBoard` 缺 `ca_metallib` 崩溃；刷入只改 `boot_a` 的 `r17m`（逐字节读回通过）后，用户真机验收确认**原生 `@3x` 比例正常、持久化锁屏与桌面壁纸均正常出图**；「设置 → 墙纸 → 添加新墙纸」仍为空白无法换图，重启保留与换图待后续排查。[专项](hakios-xnu-kernel/docs/fajita-wallpaper-native.md) · [r17m 结果](work/fajita-r17-package-20261207/flash-r17m/result.json) |
 
 ## 和 redwood 的差异（决定改动量）
@@ -806,13 +806,13 @@ N1 R1 在磁盘头解析处停止，安装归档重建的首块 FNV 与两路真
 
 ## iOS 26 分支适配计划
 
-2026-12-10 · 进行中（分支已建立）。首个真机里程碑是用禁写 RAM 会话进入 iOS 26.6.2 的 SpringBoard，在实体屏上验证触控和打开「设置」，并完成受控退出与硬件交还。随后恢复 A630 硬件渲染并回归已验收功能。持久化单独验收。
+2026-12-14 · 进行中。26.0 至 26.4 已分层开展离线适配，真机仅完成部分原厂 Fastboot 只读预检。下一步核对原厂启动所需的 Preboot、完整性验证服务和失败退出，同时完成手机禁写 USB、内存与交还条件，再验 XPC 和图形链。首个真机里程碑是用禁写 RAM 会话进入 iOS 26.6.2 的 SpringBoard，在实体屏上验证触控和打开「设置」，并完成受控退出与硬件交还。随后恢复 A630 硬件渲染并回归已验收功能。持久化单独验收。
 
 ### 版本与分支
 
-- 首选 iOS **26.6.2（23G90，`iPhone18,3 / V57AP`）** 和 **`xnu-12377.121.6`**（Darwin 25.6.0）。锁定同一 BuildIdentity 的 SystemOS、OS/App Cryptex、dyld 共享缓存及其子缓存和启动服务资源。NX789J 的 `iPhone18,1 / V53AP` 用于比对。切换供体时重新做整套依赖回读和 ABI 核对。[K90 开发指南](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/development.md) · [NX789J XNU 基线](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/patches/xnu-12377/BASE.txt)
+- 供体锁定为 iOS **26.6.2（23G90，`iPhone18,3 / V57AP`）**，公开源码基线为 **`xnu-12377.121.6`**（`ac9718f`）。`25.6.0` 是 K90 构建脚本指定的 Darwin 版本，不能据此认定公开源码就是供体原厂内核。已按[输入清单](scripts/ios26/inputs.json)从同一 BuildIdentity 读取 `OS`、`Cryptex1,SystemOS` 和 `Cryptex1,AppOS`，并完成[缓存与选定启动任务的静态核对](#260-供体与用户态静态核对)。NX789J 的 `iPhone18,1 / V53AP` 用于比对。切换供体时重新做整套依赖回读和 ABI 核对。[K90 开发指南](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/development.md) · [NX789J XNU 基线](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/patches/xnu-12377/BASE.txt)
 - 顶层仓和内核仓各有 `iOS26` 分支，分别从 `main@8820127`、`fajita@ae2978b` 建立，设备子模块固定 `69b606c`。相关改动在各自仓库的 `iOS26` 分支提交。需要改动设备仓时开同名设备分支，再在内核和顶层逐级更新子模块指针。参考 K90 的 `xnu26/` 与 `xnu-deps/26/` 组织版本化源码与依赖，单独设置构建树、配置、loader、XNUP 和 APFS 产物路径。Windows 编辑，WSL 独立构建目录，arm64e 动态产物先用已验证的 Apple clang 工具链打样，再评估本地复现。[K90 26 线路线图](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/plan/2026-10-26-roadmap.md) · [arm64e 构建与产物检查](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-arm64e-userland-build-path.md)
-- iOS 16.5 回归基线以真机验收过的 `r17m` 为准。`r17n` 已逐字节读回并启动进系统，用户体验验收与在途源码的产物对应关系待核。实施前冻结有效 boot-args、内核/loader/镜像哈希、已通过的功能及具名证据，保留现有工作树中的在途改动。下列读回证据位于稳定工作区的 `work/` 归档。[r17m 读回](work/fajita-r17-package-20261207/flash-r17m/result.json) · [r17n 读回](work/fajita-r17-package-20261207/flash-r17n/result.json) · [适配记录](docs/README.md#进度记录)
+- iOS 16.5 回归基线以真机验收过的 `r17m` 为准。`r17n` 有逐字节读回和启动记录，体验回归【待核】。`ae2978b..e601511` 的五文件差异与 12-10 记录的摘要相同，不能从源码差异推出包内字节一致。12-13 发现稳定工作区原归档缺失，现保留删除前三个整包哈希和 16 项评级。完整合成参数、包内 kernel 与 loader 哈希需从原归档复核。WSL 默认产物仅用于保护检查。[基线快照](work/ios26-26.0-20261213-r1/baseline.json) · [r17m 验收记录](hakios-xnu-kernel/docs/fajita-wallpaper-native.md) · [适配记录](docs/README.md#进度记录)
 
 ### 首批可行性检查
 
@@ -824,14 +824,97 @@ N1 R1 在磁盘头解析处停止，安装归档重建的首块 FNV 与两路真
 
 | 阶段 | 工作内容 | 验收 |
 |---|---|---|
-| 26.0 · 固定版本（进行中） | 顶层和内核 `iOS26` 已建立。接下来锁定源码、补丁序列、工具链和 IPSW 输入，梳理 Common、SDM845、fajita 三层差异。 | 干净目录可重放补丁，关键产物的 Mach-O/ABI 与 SHA-256 可追溯。保留当前三仓基线和已验收功能清单。 |
-| 26.1 · 空内核与启动链（待办） | 在 12377 上移植必要的 boot-args、DT、内存图、GIC/虚拟计时器 INTID 19、PSCI/SMP 和 USB 日志。使用 fajita 的 U-Boot → 禁写 xnuloader → XNUP，验证新内核装载、参数合并和资源交还。 | 主机检查、目标链接、QEMU hello 按顺序通过，记录原始退出码、构建判定和链接产物。真机先单核 hello 再多核，采集 CPU 能力、心跳、panic/恢复结果和零写入证据。 |
-| 26.2 · 23G90 最小用户态（待办） | 用 APFS 只读系统和 RAM `/private/var` 打通 `stage0 → dyld → 原厂 launchd`。核对 Cryptex 挂载、`/System/Library/xpc/launchd.plist`、MachServices 注册、`containermanagerd` 与 `runningboardd` 等依赖，以及 iOS 26 版插件 ABI。 | QEMU 验证同一组镜像挂载和服务依赖。fajita 真机最小 arm64e 进程有可观测输出，PID 1 和所需 XPC 服务能在时限内稳定运行，全部目标链路异常已归因。 |
-| 26.3 · 可交互首屏（待办） | 先用软件合成定位 backboardd、SpringBoard、MiniIOMobileFramebuffer、IOSurface 和 IOHID 的接口。复用 fajita 的 DPU 和 Synaptics RMI4，校准 `1080×2340 @3x` 画布与触控坐标。K90 对账表明 23G90 的 CoreAnimation 已改走软件回退，GLES 加速路径需要重新评估。 | 真实面板显示锁屏和主屏，触控可解锁并打开「设置」，无目标链路崩溃循环、空画布或未解释的服务查找失败。到时返回且交还通过。 |
-| 26.4 · A630 与累积回归（待办） | 适配现有 HakiosMetal/Mesa freedreno A630 与 26 的 Metal、IOSurface 及着色器接口。逐一恢复 DPU 翻页、调光与休眠、壁纸/字体/文件、按键和已验收外设，跟踪当前 partial/missing 功能。 | 实体屏可用，记录翻页、帧时间、GPU/DPU/SMMU 交还和热稳态。逐项核对包内驱动、插件、服务、字体、App 与 boot-args，并以真机证据回填 26 的功能状态。 |
+| 26.0 · 固定版本（进行中） | 已锁定源码、参考补丁和 23G90 三卷，核对 7 个 BSD、2 个 Mach、11 个 MIG 编号和 248 B spawn 布局。四核实测触达 trap 88，当前实现返回不支持。待核调用方处理与 16.5 旧包内容。[输入复核](scripts/README.md#ios-26-输入复核) | 干净目录可重放补丁，关键产物的 Mach-O/ABI 与 SHA-256 可追溯。保留当前三仓基线和已验收功能清单。 |
+| 26.1 · 空内核与启动链（进行中） | 12377 已链接板型、GIC、PSCI 和可选 BQ、TSENS 诊断。主机与 QEMU 错误机型提前停止通过。待接入本机禁写 USB、内存与交还，完成单次授权 RAM 测试，核实 INTID 19 和电池、温度及 GPIO 恢复。 | 主机检查、目标链接、QEMU hello 按顺序通过，记录原始退出码、构建判定和链接产物。真机先单核 hello 再多核，采集 CPU 能力、心跳、panic/恢复结果和零写入证据。 |
+| 26.2 · 23G90 最小用户态（受阻） | QEMU 双盘、RAM `/private/var`、两种动态父子进程通过。三卷只读冷起已由原厂 launchd 自行建立共享区，四核到达 27 项任务。原厂 launchd_cache_loader 找不到 AMFI 并触发 panic。错误软链触发的卸载等待已定位，修复待验。 | QEMU 验证同一组镜像挂载和服务依赖。fajita 真机最小 arm64e 进程有可观测输出，PID 1 和所需 XPC 服务能在时限内稳定运行，全部目标链路异常已归因。 |
+| 26.3 · 可交互首屏（进行中） | 已核对 45 个入口、SpringBoard、backboardd 和「设置」依赖。下一步验证服务和软件合成路径，接入 MiniIOMobileFramebuffer、IOSurface、IOHID、DPU 和 Synaptics RMI4，校准 `1080×2340 @3x` 画布及触控。 | 真实面板显示锁屏和主屏，触控可解锁并打开「设置」，无目标链路崩溃循环、空画布或未解释的服务查找失败。到时返回且交还通过。 |
+| 26.4 · A630 与累积回归（进行中） | 23G90 QuartzCore 的 189 项通过 LLVM 读取对照，173 项已由主机 ir3 为 A630 编译。核查 16 个 imageblock 内核的运行选择与实际回退，再验 HakiosMetal、DPU 翻页、调光休眠、壁纸、字体、文件、按键及外设。 | 实体屏可用，记录翻页、帧时间、GPU/DPU/SMMU 交还和热稳态。逐项核对包内驱动、插件、服务、字体、App 与 boot-args，并以真机证据回填 26 的功能状态。 |
 | 26.5 · 原生只读系统与独立数据卷（待办） | 沿用 fajita N1–N4 顺序验证只读 UFS → BSD I/O → APFS 挂载 → 原生根。HFSX 与跨版本持久化放在独立候选卷验证，复用 U1/U2 的备份、回读和恢复流程。 | 对照 RAM 组，验证首屏、系统只读、保留区哈希、冷启重进和 UFS 交还。经单独确认后才进入可写数据卷验收，用测试数据验证冷启保留和回退。现役 `boot_a`、Nura 与 16.5 用户数据纳入保护清单。 |
 
-K90 优先用于核对 12377 补丁组织、23G90 的 ABI、启动服务和 IOMobileFramebuffer 契约。两份 K90 代码子模块在本地尚未初始化，具体代码复用点待按锁定提交复核。NX789J 用于对照 APFS/HFSX 分卷、主机回归和退出前收束。fajita 的寄存器、供电、触控、SMMU 和 UFS 边界按本机源证据确定。[K90 启动任务](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-ios26-icon-model-and-launchd-cache.md) · [K90 IOMFB 契约](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-iomfb-selector-names.md) · [NX789J HFSX 验证](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/docs/hfs_s2_t117.md)
+K90 优先用于核对 12377 补丁组织、23G90 的 ABI、启动服务和 IOMobileFramebuffer 契约。本轮在独立 WSL 目录取得 K90 内核子模块的固定提交，未改动原参考仓，用户态子模块待核。NX789J 用于对照 APFS/HFSX 分卷、主机回归和退出前收束。fajita 的寄存器、供电、触控、SMMU 和 UFS 边界按本机源证据确定。[K90 启动任务](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-ios26-icon-model-and-launchd-cache.md) · [K90 IOMFB 契约](https://github.com/iola1999/hackios-redmi-k90-annibale/blob/6135146/docs/analysis/2026-10-28-iomfb-selector-names.md) · [NX789J HFSX 验证](https://github.com/GIT-LINCC/nx789j-hakios-ios26/blob/8889cc7/docs/hfs_s2_t117.md)
+
+### 26.0 至 26.4 任务清单
+
+2026-12-14。勾选只覆盖该项写明的验证范围。阶段状态和真机验收条件见[实施顺序与验收](#实施顺序与验收)。
+
+**26.0 · 固定版本**
+
+- [x] 记录三仓基线和 16.5 已验收功能，分别在两个干净目录重放 K90 与 Linux 参考补丁。[R1](work/ios26-26.0-20261213-r1/evidence.md)
+- [x] 校验 23G90 整包、同一 V57AP 身份的三个成员、还原后三卷及 dyld 主缓存与 83 个子缓存。[R2](work/ios26-26.0-20261214-r2/evidence.md)
+- [x] 静态核对 7 个 BSD、2 个 Mach、11 个 MIG 编号和 248 B 的 spawn 布局。[R3](work/ios26-26.0-20261214-r3/evidence.md)
+- [ ] 复核 16.5 原包内核、loader 与完整参数，确认 trap 88 的实际调用方和返回处理。
+
+**26.1 · 空内核与启动链**
+
+- [x] 完成板型、GIC、PSCI 的主机检查，验证 ARM64 构建、链接、judge 和单核、四核 QEMU 启动。[R3](work/ios26-26.1-20261214-r3/evidence.md)
+- [x] 验证健康诊断的 83 个主机用例、200 次并发退出和 8 次 QEMU 对照。[R4](work/ios26-26.1-20261214-r4/evidence.md)
+- [x] 只读核对原厂 Fastboot 的平台、解锁状态、槽位和电压。设备未提供电量百分比与芯片温度。[预检记录](work/ios26-26.0-20261214-r3/stock-parser-r2.json)
+- [ ] 打通手机禁写 USB、连续内存与硬件交还，验证单核和多核 RAM 启动、计时器、真实采样及引脚恢复。
+
+**26.2 · 最小用户态**
+
+- [x] 在单核、四核 QEMU 验证[双盘与 RAM 数据卷](work/ios26-26.2-20261214-r1/evidence.md)，运行 [arm64e 和 arm64 动态父子进程](work/ios26-26.2-20261214-r2/evidence.md)并核对退出状态。
+- [x] 在 QEMU 完成三卷只读切根和 V57AP 机型回读。[R3](work/ios26-26.2-20261214-r3/evidence.md)
+- [x] 验证原厂 launchd 冷起时自行映射 84 个缓存文件，四核观察到 27 项任务开始。[R4](work/ios26-26.2-20261214-r4/evidence.md)
+- [x] 用原错误软链镜像复现并定位 `/dev` 卸载时的设备引用等待。[R5](work/ios26-26.2-20261214-r5/evidence.md)
+- [ ] 编译并复测 APFS 候选补丁，确认错误交接能正常结束，正确冷起仍通过。
+- [ ] 解决 Preboot 查询错误和 AMFI 缺失导致的 panic，验证任务缓存、XPC 注册、插件 ABI 及真机动态进程。
+
+**26.3 · 可交互首屏**
+
+- [x] 静态核对 SpringBoard、backboardd、「设置」等 45 个入口的强依赖，列出 12 个未找到的弱依赖路径。[R1](work/ios26-26.3-26.4-20261214-r1/evidence.md)
+- [ ] 验证实际服务和软件合成，在真屏完成锁屏、触控解锁、打开「设置」与受控退出。
+
+**26.4 · A630 与累积回归**
+
+- [x] 解析 QuartzCore 的 AIR64 切片，189 个函数均通过规范化后的 LLVM 读取对照。[解析记录](work/ios26-26.3-26.4-20261214-r1/evidence.md) · [读取对照](work/ios26-26.4-20261214-r2/evidence.md)
+- [x] 通过新旧纹理读取签名的 20 组 softpipe 像素回读及 6 个拒绝用例。[测试结果](work/ios26-26.4-20261214-r2/final/sampler.log)
+- [ ] A630 主机编译当前通过 [173/189](work/ios26-26.4-20261214-r2/summary.json)，仍需核实 16 个 imageblock 内核的运行选择和回退路径。
+- [ ] 验证实机 GPU 渲染、DPU 翻页、热稳态、资源交还和 16.5 已验收功能的累积回归。
+
+### 26.0 首轮离线结果
+
+2026-12-13 至 14 日，K90 `6d82333` 的 92 个补丁和 [HakiOS Linux 上游](https://github.com/oosexgang/hakios-xnu-kernel/tree/f6255b626910bede2f147b91f763af359119fd9f) `f6255b6` 的 7 组补丁各在两个新目录重放，结果树各自一致。Linux 上游支持现有 WSL 工具链，暂作编译对照。它为后续系统扩大了共享区并增补了 spawn 处理，采用独立的板级表和 payload。两个参考实现都固定虚拟计时器为 27，不能直接用于本机。[本轮证据](work/ios26-26.0-20261213-r1/evidence.md)
+
+| 层次 | 本轮核对与后续约束 |
+|---|---|
+| Common | Apple 和 K90 的 ARM64 共享区为 6 GiB，Linux 对照为 7 GiB。对照内核 `_posix_spawnattr` 为 `0xf8`，7 个 BSD 和 2 个 Mach 表项指向预期符号。其中 trap 88 实际返回 `KERN_NOT_SUPPORTED`，需核实 23G90 调用路径是否依赖其语义。11 个 MIG 编号尚未对本机供体实测。[ABI 证据](work/ios26-26.0-20261213-r1/host/control-results.json) |
+| SDM845 | 保留 [SoC 配置](hakios-xnu-kernel/devices/fajita/soc/configs/sdm845.config)的 8 核与 bootcpu 7。迁入 [GIC 的 DT 读取与范围校验](hakios-xnu-kernel/xnu/files/osfmk/arm64/gic_v3_irq.c)，用 QEMU 默认 27 和本机 19 分别回归。PSCI、SMMU、内存窗口和退出交还仍需本机验证。 |
+| fajita | [设备配置入口](hakios-xnu-kernel/devices/fajita/configs/fajita_defconfig)依次合成 Common、SoC 和设备片段。[现有 loader](hakios-xnu-kernel/xnuloader/loader.c) 的 `platform_fajita` 提供 `vtimer-intid=19`。保留禁写策略、XNUP、USB 日志与单次运行限制。Linux 对照的 UEFI loader 只用于 QEMU。 |
+
+QEMU 的静态测试程序在 1 核、4 核下均成为 PID 1，读到只读 APFS 和 16 KiB 页，串口命令返回。当前没有 23G90 的原厂 launchd、动态 arm64e 或 fajita 启动结果。26.1 保持待办。
+
+### 26.0 供体与用户态静态核对
+
+2026-12-14 · R2。用户自备的 23G90 整包（11,481,186,987 B）与 r1 预期 SHA-256 一致。复核了 V57AP 同一身份的三个成员和还原后的 APFS。三卷原始大小合计 14.002 GiB，超过本机 8 GiB RAM，不能把三份原卷直接作为全驻留方案。最小诊断盘的峰值驻留仍待测。[输入清单](scripts/ios26/inputs.json) · [本轮证据](work/ios26-26.0-20261214-r2/evidence.md)
+
+| 项目 | 实测与后续约束 |
+|---|---|
+| 共享区 | [主缓存与 83 个子缓存](work/ios26-26.0-20261214-r2/cache-2.json)的 UUID 和映射匹配。4,315 个映像，106 段映射，其中 13 段有 v5 滑移信息，页大小 16 KiB。共享区需求 `0x142cf8000` 加最大滑移 `0x20000000` 约 5.544 GiB，落在 12377 的 6 GiB 虚拟区内。不能用虚拟跨度估算 RAM 占用。 |
+| ABI | [供体 libsystem_kernel](work/ios26-26.0-20261214-r2/abi-r3.json)有 515 处系统调用指令，辨出 449 个不同的正 BSD 编号、63 个 Mach 编号，另有间接和平台入口。r1 的 7 个 BSD 和 2 个 Mach 编号均可见。trap 88 的包装入口存在，r1 对照内核仍返回不支持。未证实启动时会走该调用。 |
+| 启动任务 | [原厂缓存与独立 plist](work/ios26-26.0-20261214-r2/jobs-r2.json)抽查 34 项，含[当前默认 21 项](hakios-xnu-kernel/userland/build.sh)，声明 149 个不同 Mach 服务。保留两个容器服务、两个会话的偏好服务及各自条件。原厂 `syslogd` 默认禁用。16.5 的 [init](hakios-xnu-kernel/userland/src/init.c) 和打包逻辑排除系统任务缓存，26.2 须验证任务缓存实际加载及注册。 |
+| Cryptex | `/System/Cryptexes/{OS,App}` 指向 `/private/preboot/Cryptexes/` 下对应目录。九个任务使用 App 卷，一个使用 SystemOS 卷。抽查的 43 个 Mach-O 有 174 条不同的必需库路径，其中 `pkd` 依赖的 `PlugInKitDaemon` 位于 SystemOS 卷，裁剪时要单独保留并验证路径解析。三项未找到的弱链接见本轮证据。 |
+| arm64e | 43 个样本及单独回读的框架均为 `0x80000002`，chained fixups 为 ARM64E_USERLAND24。原厂 dyld 和 launchd 可见 `retab`。[QEMU 动态 ELF 对照](work/ios26-26.0-20261214-r2/probe-1.json)在关闭 PAuth 时仅 `retab` 组触发 SIGILL。未运行 Apple 用户态，也未验证 SDM845 的指令能力或本机兼容路径。 |
+
+26.1 保持待办。本轮没有修改启动链、系统卷、进程权限、注入或持久化缓存，也没有上机或调整功能评级。
+
+### 26.0 至 26.4 分层验证
+
+2026-12-14 · 最新为 26.1 R4、26.2 R5 与 26.4 R2。[任务清单](#260-至-264-任务清单) · [构建和复测说明](hakios-xnu-kernel/xnu26/README.md) · [直接冷起](work/ios26-26.2-20261214-r4/evidence.md) · [着色器编译](work/ios26-26.4-20261214-r2/evidence.md)
+
+| 范围 | 已有证据 | 下一步 |
+|---|---|---|
+| 26.0 R3 | [MIG、spawn 与只读预检](work/ios26-26.0-20261214-r3/evidence.md)。实读供体 11 个 MIG 调用编号与链接表一致。原厂 launchd 有三处 Exclaves 包装调用。 | 链接的 trap 88 返回不支持。观察到 exclaves-boot 任务启动，仍未证明具体调用及完整语义。16.5 原归档仍缺失。 |
+| 26.1 R1–R3 | [首次定位](work/ios26-26.1-20261214-r1/evidence.md)簇类型和 4500 B 行跨度引起的异常，虚拟行跨度改为 4512 B。[重建](work/ios26-26.1-20261214-r2/evidence.md)使用真实 UTC。[R3](work/ios26-26.1-20261214-r3/evidence.md)通过 18 项主机测试、原始构建、judge、ARM64 链接、板型表与 QEMU。 | QEMU 使用 PPI 27，fajita 仅进入板型表，功能位为 0。保留 SDM845 的 19，补 BQ27441、两组 TSENS、停止策略、RAM-only USB 与交还。 |
+| 26.1 R4 | [电池与温度诊断](work/ios26-26.1-20261214-r4/evidence.md)通过 83 个实际驱动主机用例、200 次并发退出、ARM64 构建、judge 与链接。修正错误发布电池邮箱后，8 次 QEMU 验证单盘、双盘、动态程序和机型不符提前停止。 | 虚拟机没有真实采样，EFI 仅限 QEMU。手机需要独立的禁写 USB 通道、连续内存、实测 GPIO55/56 恢复和硬件交还。当前不能用于启动手机。 |
+| 26.2 R1–R2 | [静态双盘](work/ios26-26.2-20261214-r1/evidence.md)与 [23G90 dyld](work/ios26-26.2-20261214-r2/evidence.md)在单核和四核均通过。arm64e 与 arm64 两种父子进程均正常退出。 | 该组 PID 1 是诊断程序。需在实际 SDM845 验证指令、内存和用户态，不能外推 QEMU。 |
+| 26.2 R3 | [三卷只读切根](work/ios26-26.2-20261214-r3/evidence.md)已复现。补同一供体的机型字段后，hw.target 从 EINVAL 变为 V57AP。直接启动原厂 PID 1 仍发生 Preboot 25、无 dyld 缓存和 panic。先运行动态程序的对照观察到 27 个不同启动任务开始，约 192 秒时原厂 launchd_cache_loader 报 `Unable to find AMFI` 后触发 panic。 | 先区分卷角色、文件系统查询与共享区首次映射，复测直接冷起。保留原厂校验要求，待具备兼容的完整性验证条件后再验任务缓存加载、两个容器服务、runningboardd、XPC 与退出。 |
+| 26.2 R4、26.0 运行核对 | [查找跟踪与只读挂载](work/ios26-26.2-20261214-r4/evidence.md)保留根卷原条目，原厂 PID 1 首次打开并映射主缓存和 83 个子缓存。四核直接冷起同样到达 27 项任务，[跟踪](work/ios26-26.2-20261214-r4/long/selected.log)命中 trap 88 入口。 | Preboot 25 仍在。原厂任务缓存加载器报缺 AMFI，信号 6，panic 后还有早期异常。错误软链拒绝交接后，卸载最后见 /dev，靠限时器返回。需查完整性服务、trap 调用方和正常结束路径。 |
+| 26.2 R5 | [两次负例跟踪](work/ios26-26.2-20261214-r5/evidence.md)定位到切根后根卷持有的设备 I/O 引用。卸载 `/dev` 时同一节点计数为 2，进入 vnode_drain 等待。 | 两次均由限时器收回。候选补丁只在隔离目录完成源码组装，差异文本比较失败，尚未编译或复测。 |
+| 26.3、26.4 R1 | [依赖与着色器](work/ios26-26.3-26.4-20261214-r1/evidence.md)。45 个入口无未定位强依赖，12 个弱路径未找到。修复主机通用 metallib 切片和失败清理，实物 189 个函数两种解析一致。 | 核实服务条件与弱路径的实际使用，先验真屏软件合成、RMI4 和设置，再验 A630 编译、渲染、交还和历史功能。未部署 26 插件。 |
+| 26.4 R2 | [23G90 编译与像素对照](work/ios26-26.4-20261214-r2/evidence.md)。修正基本块标签、LLVM 参数属性对照和新版二维纹理读取。189 个函数读取一致，A630 主机编译由 157 个增至 173 个，20 组 softpipe 像素和 6 个拒绝样本通过。 | imageblock 仍有 16 个计算内核不支持。旧版 featureProfile 不能证明 23G90 的路径选择。没有实机插件、GPU 渲染或恢复验收。 |
+
+手机本次在原厂 Fastboot 只查到电压与电量状态标志，实际电量百分比和芯片温度均不支持。没有本轮物理冷启动确认。当前 EFI 明确拒绝手机，未执行 boot、切槽或分区写入，未改 `device.conf`。14.002 GiB 原卷采用 QEMU 文件映射，不能在 8 GiB 手机上照搬全驻留方案。
 
 ### 每轮门控
 
@@ -903,6 +986,12 @@ https://github.com/youzjuzi/dipper-xnu ，提交 `4e82c70`（2026-10-31），浅
 
 | 日期 | 内容 | 结果 |
 |---|---|---|
+| 2026-12-14 | iOS26 分支提交前复核 | [7 个补丁的严格应用检查](work/ios26-publish-20261214-r1/check-patches.log)通过，[9 个目标文件](work/ios26-publish-20261214-r1/assembled.sha256)与对应源码一致。R5 的差异文本比较失败记录保留。APFS 修复尚未编译、运行，阶段状态不变。 |
+| 2026-12-14 | iOS 26 任务标记与 26.2 R5 | 按证据勾选[26.0 至 26.4 的子任务](#260-至-264-任务清单)。[R5](work/ios26-26.2-20261214-r5/evidence.md)定位卸载等待，修复待验。26.2 仍受阻，其他四阶段进行中，未升级设备评级。 |
+| 2026-12-14 | iOS 26.1 R4、26.2 R4、26.4 R2 | [健康保护](work/ios26-26.1-20261214-r4/evidence.md)通过主机与 QEMU 对照。[原厂 PID 1](work/ios26-26.2-20261214-r4/evidence.md)可直接加载缓存，观察到 trap 88 入口。四核长测仍因缺 AMFI 触发 panic。[A630 主机编译](work/ios26-26.4-20261214-r2/evidence.md)通过 173/189，未上机。三卷和五个稳定产物哈希一致。 |
+| 2026-12-14 | iOS 26.0–26.4 分层适配 | ABI 核对、ARM64 链接、单核和四核 QEMU 静态及动态样本通过。原厂 launchd 冷起失败，对照组在任务缓存加载时因找不到 AMFI 触发 panic。首屏与 Metal 仅查资源和主机解析。手机仅原厂 Fastboot 只读查询。[记录](#260-至-264-分层验证) · [原厂 PID 1](work/ios26-26.2-20261214-r3/evidence.md) |
+| 2026-12-14 | 26.0 R2 供体复核 | 整包、三个成员和 APFS 哈希通过，核对 83 个子缓存、34 个启动任务和 9 个 ABI 表项。Windows 与 WSL 各 15 项测试通过。QEMU 的 Linux 动态程序完成 PAuth 对照。原厂用户态未运行，未上机。[静态结论](#260-供体与用户态静态核对) · [证据](work/ios26-26.0-20261214-r2/evidence.md) |
+| 2026-12-14 | 26.0 首轮离线验证 | 23G90 清单核对通过，整包待核。Windows 和 WSL 各 9 项合成测试通过，补齐清单所列 redwood 后项目检查 4/4 通过。K90 和 Linux 参考树各重放两次。Linux ARM64 对照内核链接、judge、单核和四核 QEMU 通过。trap 88 功能、16.5 包内基线及本机启动链仍待核。[分层结论](#260-首轮离线结果) · [证据](work/ios26-26.0-20261213-r1/evidence.md) |
 | 2026-12-10 | 建立 iOS26 分支与适配计划 | 顶层及内核仓已建立本地 `iOS26`，设备指针固定 `69b606c`。记录 23G90 / XNU 12377 候选基线和 26.0–26.5 验收顺序。版本输入待冻结，构建与上机待验证。[适配计划](#ios-26-分支适配计划) |
 | 2026-12-08 | **原生墙纸 RAM R6 两页锁屏出图** | 约第 89 秒 slot 0 与第 80 秒的暗帧逐字节相同，slot 1 已有彩色墙纸。约第 103 秒两页壁纸区 21,240 点逐点相同。再次确认 `360×780` 宿主与 `1080×2340` 快照。R5 的 7 条目标异常和两次 CoreTelephony 查找失败仍在。设备按时返回，交还通过，芯片最高 38.4 °C，零分区写入。[R6 证据](work/wallpaper-ram-native-20261208-r6/evidence.md) |
 | 2026-12-08 | **原生墙纸 RAM R6 双缓冲诊断包备妥** | R6 在禁写 loader 增加严格校验的第二页读取，沿用 R5 内核、载荷和原生参数。主机命令、两路截图、UEFI 链接及防写预检通过。待新物理冷启动做两页对照与终态核对。[R6 手册](work/wallpaper-ram-native-20261208-r6/runbook.md) |

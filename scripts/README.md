@@ -14,6 +14,35 @@
 | `build_wallpaper_system.py` | 从哈希已知的本地 System APFS 生成 `360×780 @3x` 墙纸候选（Linux/WSL）。逐项校验原文件、目录、链接，以及新增的墙纸变体。 |
 | `build_wallpaper_boot.py` | 从已安装基线的本地副本构建配对启动候选，复用内核、ramdisk、loader 和 U-Boot。可另生成启用 `wallpaper_freeze=1` 的静态对照。 |
 | `check_wallpaper_run.py` | 从单轮保存的日志提取显示尺寸、墙纸类、分配和异常。退出码 `0` 代表所需日志信号齐备，`1` 代表证据不足，`2` 代表发现阻断项。可见输出及持久化须用运行证据单独验收。 |
+| [ios26/replay.py](ios26/replay.py) | 在 WSL 的新目录重放 K90 或 Linux 上游补丁，核对基线提交、补丁次序、数量和结果树。 |
+| [ios26/verify_ipsw.py](ios26/verify_ipsw.py) | 只读核对 23G90 清单或本地整包，拒绝混用供体、重复成员和不完整文件。 |
+| [ios26/verify_cache.py](ios26/verify_cache.py) | 用本仓 APFS 主机工具核对 23G90 SystemOS 卷、arm64e 主缓存、子缓存和符号文件，输出映射统计及映像路径。 |
+
+### iOS 26 输入复核
+
+通过输入复核后，按[内核仓的隔离验证说明](../hakios-xnu-kernel/xnu26/README.md)在全新 WSL 目录运行目标构建、QEMU 和负例测试。该路径不操作手机。
+
+[版本锁定清单](ios26/inputs.json)给出 Apple、K90、Linux 上游的固定提交和 `iPhone18,3 / V57AP` 的构建身份。整包期望值来自 [IPSW.me](https://api.ipsw.me/v4/ipsw/iPhone18,3/23G90)。`manifest_digest` 来自 Apple 的 BuildManifest，`sha256` 是通过整包校验后实测的 ZIP 成员原始字节摘要，`apfs_sha256` 是两个 AEA 成员还原为 APFS 后的摘要。AppOS 成员本身就是 APFS。
+
+两种供体检查都只读、离线、不解包到磁盘。仅有清单时用 `--manifest`。持有整包时用 `--ipsw`，它另验整包长度与 SHA-256、三个唯一成员的长度、CRC32 和 SHA-256。成员缺项或摘要不符时退出失败。
+
+```bash
+python3 -I -B scripts/ios26/verify_ipsw.py --manifest "$MANIFEST"
+python3 -I -B scripts/ios26/verify_ipsw.py --ipsw "$IPSW"
+```
+
+缓存复核需要 WSL 中独立构建的 [apfs-tool](../hakios-xnu-kernel/tools/apfs/build-tool.sh) 和已还原的 SystemOS 原始 APFS 文件。将 `APFS_TOOL` 指向可信的主机工具，`SYSTEMOS` 指向已还原的卷，`RUN` 指向新的本地证据目录。临时目录至少留出单个最大文件所需的空间，本轮约 1 GiB。脚本核对卷哈希后逐个读取主缓存声明的成员，比较 UUID、虚拟地址偏移、映射表、滑移格式和页大小，单独校验符号文件 UUID。字段按 [Apple dyld 头文件](https://github.com/apple-oss-distributions/dyld/blob/main/include/mach-o/dyld_cache_format.h)解释。此检查不验证签名有效性、运行期装载或服务注册。[实测与边界](../FAJITA-PLAN.md#260-供体与用户态静态核对)
+
+```bash
+TMPDIR="$RUN" python3 -I -B scripts/ios26/verify_cache.py --apfs-tool "$APFS_TOOL" --systemos "$SYSTEMOS" > "$RUN/cache.json"
+```
+
+源码重放需要 WSL、Python 3.12 以上和两份本地 Git 仓库。Apple 仓须含 `xnu-12377.121.6` 标签，参考仓须含所选的固定提交。以下命令分别调用固定版本中的 `xnu26/apply.sh` 和 `kernel/assemble.sh`，只允许从本地路径提取源码。将 `RUN` 指向已创建的独立 Linux 目录，各输出目录必须不存在，目录中会生成参考源码、XNU 工作副本、`replay.log` 和通过时的 `replay.json`。保留两条路线，避免将参考机型的驱动、参数或系统版本设置带入 fajita。
+
+```bash
+python3 -I -B scripts/ios26/replay.py k90 --apple "$APPLE_REPO" --reference "$K90_KERNEL_REPO" --out "$RUN/k90"
+python3 -I -B scripts/ios26/replay.py linux --apple "$APPLE_REPO" --reference "$LINUX_KERNEL_REPO" --out "$RUN/linux"
+```
 
 ### 墙纸候选与回退包校验
 
@@ -36,6 +65,7 @@ python3 -I scripts/check_wallpaper_run.py "$RUN/final-log.txt" --output "$RUN/wa
 python3 scripts/test_update_system_keep_data.py
 python3 scripts/test_backup_user_data.py
 python3 scripts/test_check_wallpaper_run.py
+python3 -I -B scripts/ios26/test_inputs.py
 
 # Linux / WSL (GCC + ASan/UBSan)
 python3 scripts/test_u3_cache_migration.py

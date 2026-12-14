@@ -38,6 +38,18 @@
 
 ## 进度记录
 
+- 2026-12-14 · **iOS26 分支提交前复核**。15 项供体与缓存测试、内核仓四项常规检查通过。Git 的空白提示均来自补丁上下文，7 个补丁通过严格应用检查，9 个目标文件与各自组装结果逐字节一致。[APFS 候选补丁](../hakios-xnu-kernel/xnu26/patches/0007-apfs-device-ref.patch)未接入默认构建，尚未编译复测。来源检查仍有两处既有失败，见[本地检查记录](../work/ios26-publish-20261214-r1/provenance-check.log)。原始日志、固件和镜像保留在本地。
+
+- 2026-12-14 · **[iOS 26.0 至 26.4 任务清单](../FAJITA-PLAN.md#260-至-264-任务清单)** 已按实测范围勾选 13 项。26.2 仍受阻，[R5](../work/ios26-26.2-20261214-r5/evidence.md)已定位错误软链触发的卸载等待，候选补丁尚未编译复测。未启动手机或更改设备评级。
+
+- 2026-12-14 · **iOS 26 原厂冷起与 A630 主机编译**。[26.1 R4](../work/ios26-26.1-20261214-r4/evidence.md)接入可选健康诊断，完成 ARM64 链接和 8 个 QEMU 用例。[26.2 R4](../work/ios26-26.2-20261214-r4/evidence.md)让原厂 launchd 独立完成 dyld 缓存首次映射，四核观察到 27 个启动任务及 trap 88 入口，原厂任务缓存加载仍因找不到 AMFI 触发 panic。[26.4 R2](../work/ios26-26.4-20261214-r2/evidence.md)将 A630 主机编译通过数从 157 提至 173，16 个 imageblock 内核待处理。三卷和五份稳定产物未变，未启动手机、刷写或验收 XPC、首屏、触控和 GPU。[阶段状态及下一步](../FAJITA-PLAN.md#260-至-264-分层验证)
+
+- 2026-12-14 · **iOS 26.0–26.4 分层适配**。[供体 ABI 和 Fastboot 只读预检](../work/ios26-26.0-20261214-r3/evidence.md)已记录。[12377 移植与回归工具](../hakios-xnu-kernel/xnu26/README.md)通过[主机和 ARM64 链接](../work/ios26-26.1-20261214-r3/evidence.md)、单核和四核 QEMU 的[双盘](../work/ios26-26.2-20261214-r1/evidence.md)与[原版 dyld 动态父子进程](../work/ios26-26.2-20261214-r2/evidence.md)。[原厂 PID 1](../work/ios26-26.2-20261214-r3/evidence.md)已能识别 V57AP，直接冷起仍因 Preboot 查询及共享缓存问题退出。先运行动态样本后观察到 27 个启动任务开始，[第六次对照](../work/ios26-26.2-20261214-r3/trial-6/serial.log)在原厂任务缓存加载时因找不到 AMFI 触发 panic。纠正 stage0 缺盘提示和 QEMU 退出时日志漏判，完成[首屏依赖和 QuartzCore 资源复核](../work/ios26-26.3-26.4-20261214-r1/evidence.md)。未启动手机、刷写、验收 XPC、首屏、触控或 A630。[阶段状态与下一步](../FAJITA-PLAN.md#260-至-264-分层验证)
+
+- 2026-12-14 · **iOS 26 适配阶段 26.0 R2**。23G90 整包与三个成员校验通过，已锁定三卷哈希。新增 [dyld 缓存复核工具](../scripts/README.md#ios-26-输入复核)，核对 83 个子缓存、34 个启动任务和供体 ABI。Windows 与 WSL 各通过 15 项测试。QEMU 动态 ELF 对照中，关闭 PAuth 后 `retab` 触发 SIGILL。尚未启动原厂用户态或测试手机。[静态结论](../FAJITA-PLAN.md#260-供体与用户态静态核对) · [本轮证据](../work/ios26-26.0-20261214-r2/evidence.md)
+
+- 2026-12-14 · **iOS 26 适配阶段 26.0 首轮离线验证**。核对 23G90 的 V57AP 清单，新增[供体校验与源码重放工具](../scripts/README.md#ios-26-输入复核)。K90、Linux 上游两套补丁各重放两次，Linux 对照内核在单核和四核 QEMU 下均从只读 APFS 运行静态 PID 1。供体测试在 Windows 和 WSL 各通过 9 项，按清单补齐 redwood 文档依赖后四项项目检查通过。trap 88 返回不支持，待查供体依赖。IPSW 整包、16.5 旧包内基线、23G90 用户态和真机仍待验证。[分层结论](../FAJITA-PLAN.md#260-首轮离线结果) · [本轮证据](../work/ios26-26.0-20261213-r1/evidence.md)
+
 - 2026-12-10 · **建立 iOS26 分支与适配计划**。顶层仓和内核仓已建立 `iOS26`，设备子模块固定 `69b606c`。记录分支提交约定及 `23G90` / `xnu-12377.121.6` 候选基线。已核对三仓指针与文档差异，编译、上机与持久化待验证。[工作约定](../AGENTS.md#仓库与环境边界) · [适配计划](../FAJITA-PLAN.md#ios-26-分支适配计划)
 
 - 2026-12-08 · **95 秒 `duetexpertd` 零刷写测试完成，确认画廊换图受 `CALayerHost` 已知限制，不合入正式基线、以 `r17m` 收口**（`returned 1441823 0`，[final-log-duetexpertd.txt](../work/diag-duetexpertd-20261208/final-log-duetexpertd.txt)，零分区刷写）。按需启用 `com.apple.duetexpertd.plist` 后：`duetexpertd[104]` 全程零崩溃、`PosterBoard` 零崩溃，`FaceSuggestions` 查找失败与 Proactive 超时归零，`ATXFaceGalleryLayoutGenerator` 生成了画廊框架；但用户实测画廊卡片为黑框、点进编辑页全黑（命中 `inject_sb.c:918-930` 记录的 `PosterBoard` 跨进程 `CALayerHost` 场景渲染限制），且天文扩展 `AegirPoster` 因未开放 Metal 每 ~10 秒循环 `SIGABRT`。故不将 `duetexpertd` 合入正式 `boot_a`，保持 `r17m`（原生 `@3x` 比例正常 + 持久化锁屏/桌面彩色壁纸正常）作为当前稳定基线。
